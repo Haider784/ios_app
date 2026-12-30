@@ -1,0 +1,57 @@
+workflows:
+  # 1. FREE / UNSIGNED iOS .ipa (No Apple Developer Account needed — for testing / Sideloadly / AltStore)
+  ios-unsigned-ipa:
+    name: iOS Unsigned IPA (Free Testing)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Get Flutter packages
+        script: flutter pub get
+      - name: Install CocoaPods dependencies
+        script: |
+          cd ios
+          pod install
+      - name: Build unsigned iOS Release app
+        script: flutter build ios --release --no-codesign
+      - name: Package Runner.app into unsigned .ipa
+        script: |
+          mkdir -p build/ios/ipa/Payload
+          cp -r build/ios/iphoneos/Runner.app build/ios/ipa/Payload/
+          cd build/ios/ipa
+          zip -r SultanPOS-unsigned.ipa Payload
+    artifacts:
+      - build/ios/ipa/*.ipa
+
+  # 2. SIGNED iOS .ipa (Requires Apple Developer Account connected in Codemagic -> Integrations)
+  ios-release-signed:
+    name: iOS Signed Release IPA (TestFlight / App Store)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: codemagic
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.haddocksoft.sultanpos
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Set up code signing settings on Xcode project
+        script: xcode-project use-profiles
+      - name: Get Flutter packages
+        script: flutter pub get
+      - name: Install CocoaPods dependencies
+        script: |
+          cd ios
+          pod install
+      - name: Build signed IPA
+        script: |
+          flutter build ipa --release \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - build/ios/ipa/*.ipa
